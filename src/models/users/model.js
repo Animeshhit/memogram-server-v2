@@ -95,7 +95,7 @@ const UserSchema = new Schema({
 });
 
 // Custom validation to ensure either email or phone number is provided
-UserSchema.pre("validate", function (next) {
+UserSchema.pre("validate", function () {
     if (!this.email && !this.phone_number) {
         this.invalidate("email", "Either email or phone number is required.");
         this.invalidate(
@@ -103,7 +103,6 @@ UserSchema.pre("validate", function (next) {
             "Either phone number or email is required.",
         );
     }
-    next();
 });
 
 // Export the model

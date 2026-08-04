@@ -1,5 +1,5 @@
 const User = require("../models/users/model.js");
-const {fail} = require("../error.js");
+const {fail,ok} = require("../error.js");
 const {
     hashPassword,
     comparePassword,
@@ -65,19 +65,16 @@ const login = async (req, res) => {
             },
         }));
     } catch (error) {
-         if (error.name === "ZodError") {
-            const errors = error.errors.map((err) => err.message);
-            return res.status(400).json(fail(400,"validation error",{ errors }));
-        }
+      
         // Handle any errors
-        res.status(500).json(fail(500,"An error occurred during login: " + error.message,
-        null));
+        res.status(500).json(fail(500,"An error occurred during login: ", error));
     }
 };
 
 //register user
 const register = async (req, res) => {
     try {
+        console.log("Request body:", req.body); // Log the request body for debugging
         const validatedData = registerSchema.parse(req.body);
         const { email, name, phone_number, password } = validatedData;
 
@@ -87,20 +84,30 @@ const register = async (req, res) => {
             null));
         }
 
+        console.log("Validated data:", validatedData); // Log the validated data for debugging
+
         // Check if the password is provided
         if (!password) {
             return res.status(400).json(fail(400,"Password is required.",null));
         }
 
+        console.log("Password provided:", password); // Log the password for debugging (consider removing this in production for security reasons)
+
         // Check if the email or phone number is already in use
         // here we can fetch the user from redis for optimization but for now we will fetch it from the database
         const existingUser = await User.findOne({ email });
+
+        console.log("Existing user found:", existingUser); // Log the existing user for debugging
         if (existingUser) {
-            return res.status(400).json((400,"A user with the provided email or phone number already exists.",null));
+            return res.status(400).json(fail(400,"A user with the provided email or phone number already exists.",null));
         }
+
+        console.log("No existing user found, proceeding with registration."); // Log for debugging
 
         // Hash the password
         const hashedPassword = await hashPassword(password);
+
+        console.log("Password hashed successfully."); // Log for debugging
 
         // Create a new user
         const newUser = new User({
@@ -111,12 +118,18 @@ const register = async (req, res) => {
             username: generateUniqueUsername(email),
         });
 
+        console.log("New user object created:", newUser); // Log the new user object for debugging
+
         // Save the user to the database
         await newUser.save();
+
+        console.log("New user saved to the database successfully."); // Log for debugging
 
         const accessToken = generateAccessToken(newUser);
         const refreshToken = generateRefreshToken(newUser);
 
+
+        console.log("Access and refresh tokens generated successfully."); // Log for debugging
         // Respond with success
         res.status(201).json(ok({
             message: "User registered successfully!",
@@ -130,13 +143,9 @@ const register = async (req, res) => {
             },
         }));
     } catch (error) {
-        if (error.name === "ZodError") {
-            const errors = error.errors.map((err) => err.message);
-            return res.status(400).json(fail(400,"validation error",{ errors }));
-        }
+        console.log(error);
         // Handle any errors
-        res.status(500).json(fail(500,"An error occurred during registration: " + error.message,
-        null));
+        res.status(500).json(fail(500,"An error occurred during registration: ", error));
     }
 };
 

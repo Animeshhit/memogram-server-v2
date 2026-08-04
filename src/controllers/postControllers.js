@@ -23,14 +23,9 @@ const createANewPost = async (req, res) => {
         await newPost.populate("userId", "name email"); // Populate user details
         res.status(201).json(ok(newPost));
     } catch (err) {
-        console.error(err);
-         if (error.name === "ZodError") {
-            const errors = error.errors.map((err) => err.message);
-            return res.status(400).json(fail(400,"validation error",{ errors }));
-        }
+         
         // Handle any errors
-        res.status(500).json(fail(500,"An error occurred during a new Posts: " + error.message,
-        null));
+        res.status(500).json(fail(500,"An error occurred during a new Posts: " ,error));
     }
 };
 
