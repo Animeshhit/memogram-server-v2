@@ -1,14 +1,16 @@
 const postSchema = require("../validations/postValidations");
 const Post = require("../models/posts/posts");
+const {ok,fail} = require("../error.js");
+
+
+// fully que based and redis based system
 
 // Create a new post
 const createANewPost = async (req, res) => {
     try {
         const validationResult = postSchema.safeParse(req.body);
         if (!validationResult.success) {
-            return res.status(400).json({
-                errors: validationResult.error.errors.map((err) => err.message),
-            });
+            return res.status(400).json(fail(400,"validation failed",validationResult.error.errors.map((err) => err.message)));
         }
 
         const { title, post_image } = validationResult.data;
@@ -19,10 +21,16 @@ const createANewPost = async (req, res) => {
         }).save();
 
         await newPost.populate("userId", "name email"); // Populate user details
-        res.status(201).json(newPost);
+        res.status(201).json(ok(newPost));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+         if (error.name === "ZodError") {
+            const errors = error.errors.map((err) => err.message);
+            return res.status(400).json(fail(400,"validation error",{ errors }));
+        }
+        // Handle any errors
+        res.status(500).json(fail(500,"An error occurred during a new Posts: " + error.message,
+        null));
     }
 };
 
@@ -39,12 +47,12 @@ const updateANewPost = async (req, res) => {
         ).populate("userId", "name email");
 
         if (!updatedPost)
-            return res.status(404).json({ message: "Post not found" });
+            return res.status(404).json(fail(404, "Post not found",null ));
 
-        res.status(200).json(updatedPost);
+        res.status(200).json(ok(updatedPost));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500,"Something went wrong",null));
     }
 };
 
@@ -59,16 +67,17 @@ const deleteAPost = async (req, res) => {
             { new: true },
         );
 
-        if (!post) return res.status(404).json({ message: "Post not found" });
+        if (!post) return res.status(404).json(fail(404,"Post not found",null));
 
-        res.status(200).json({ message: "Post deleted successfully" });
+        res.status(200).json(ok({ message: "Post deleted successfully" }));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500,"Something went wrong",null));
     }
 };
 
 // Get all posts (excluding deleted posts)
+// we can use redis here
 const getAllPosts = async (req, res) => {
     try {
         const posts = await Post.find({ isDeleted: false })
@@ -76,10 +85,10 @@ const getAllPosts = async (req, res) => {
             .populate("likes.userId", "name email")
             .populate("comments.userId", "name email");
 
-        res.status(200).json(posts);
+        res.status(200).json(ok(posts));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500,"Something went wrong",null));
     }
 };
 
@@ -93,12 +102,12 @@ const getAPost = async (req, res) => {
             .populate("likes.userId", "name email")
             .populate("comments.userId", "name email");
 
-        if (!post) return res.status(404).json({ message: "Post not found" });
+        if (!post) return res.status(404).json(fail(404, "Post not found", null));
 
-        res.status(200).json(post);
+        res.status(200).json(ok(post));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500, "Something went wrong", null));
     }
 };
 
@@ -113,12 +122,12 @@ const likePost = async (req, res) => {
             { new: true },
         ).populate("likes.userId", "name email");
 
-        if (!post) return res.status(404).json({ message: "Post not found" });
+        if (!post) return res.status(404).json(fail(404, "Post not found", null));
 
-        res.status(200).json({ message: "Post liked successfully", post });
+        res.status(200).json(ok({ message: "Post liked successfully", post }));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500, "Something went wrong", null));
     }
 };
 
@@ -133,12 +142,12 @@ const unlikePost = async (req, res) => {
             { new: true },
         ).populate("likes.userId", "name email");
 
-        if (!post) return res.status(404).json({ message: "Post not found" });
+        if (!post) return res.status(404).json(fail(404, "Post not found", null));
 
-        res.status(200).json({ message: "Post unliked successfully", post });
+        res.status(200).json(ok({ message: "Post unliked successfully", post }));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500, "Something went wrong", null));
     }
 };
 
@@ -154,12 +163,12 @@ const addComment = async (req, res) => {
             { new: true },
         ).populate("comments.userId", "name email");
 
-        if (!post) return res.status(404).json({ message: "Post not found" });
+        if (!post) return res.status(404).json(fail(404, "Post not found", null));
 
-        res.status(200).json({ message: "Comment added successfully", post });
+        res.status(200).json(ok({ message: "Comment added successfully", post }));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500, "Something went wrong", null));
     }
 };
 
@@ -178,12 +187,12 @@ const updateComment = async (req, res) => {
         if (!post)
             return res
                 .status(404)
-                .json({ message: "Post or comment not found" });
+                .json(fail(404, "Post or comment not found", null));
 
-        res.status(200).json({ message: "Comment updated successfully", post });
+        res.status(200).json(ok({ message: "Comment updated successfully", post }));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500, "Something went wrong", null));
     }
 };
 
@@ -201,12 +210,12 @@ const deleteComment = async (req, res) => {
         if (!post)
             return res
                 .status(404)
-                .json({ message: "Post or comment not found" });
+                .json(fail(404, "Post or comment not found", null));
 
-        res.status(200).json({ message: "Comment deleted successfully", post });
+        res.status(200).json(ok({ message: "Comment deleted successfully", post }));
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Something went wrong" });
+        res.status(500).json(fail(500, "Something went wrong", null));
     }
 };
 

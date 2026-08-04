@@ -37,4 +37,6 @@ const PostSchema = new Schema(
     { timestamps: true },
 );
 
-module.exports = mongoose.model("Post", PostSchema);
+const Post = mongoose.models.Post || mongoose.model("Post", PostSchema);
+
+module.exports = Post;

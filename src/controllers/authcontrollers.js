@@ -1,4 +1,5 @@
 const User = require("../models/users/model.js");
+const {fail} = require("../error.js");
 const {
     hashPassword,
     comparePassword,
@@ -22,7 +23,7 @@ const login = async (req, res) => {
     // If validation fails, return a 400 response with error details
     if (!validationResult.success) {
         const errors = validationResult.error.errors.map((err) => err.message);
-        return res.status(400).json({ errors });
+        return res.status(400).json(fail(400,"Validation Error", errors));
     }
 
     // Destructure validated data
@@ -31,34 +32,28 @@ const login = async (req, res) => {
     try {
         // Ensure either email or phone number is provided
         if (!email && !phone_number) {
-            return res.status(400).json({
-                error: "Either email or phone number is required for login.",
-            });
+            return res.status(400).json(fail(400,"Either email or phone number is required for login.",null));
         }
 
         // Find the user by email or phone number
         const user = await User.findOne({ email });
 
         if (!user) {
-            return res.status(400).json({
-                error: "Invalid email/phone number or password.",
-            });
+            return res.status(400).json(fail(400,"Invalid email/phone number or password.",null));
         }
 
         // Compare the provided password with the stored hashed password
         const isPasswordValid = await comparePassword(password, user.password);
 
         if (!isPasswordValid) {
-            return res.status(400).json({
-                error: "Invalid password.",
-            });
+            return res.status(400).json(fail(400, "Invalid password.",null)
+            );
         }
 
         const accessToken = generateAccessToken(user);
         const refreshToken = generateRefreshToken(user);
 
-        // Respond with success (you might include a JWT token here for authentication)
-        res.status(200).json({
+        res.status(200).json(ok({
             message: "Login successful!",
             access_token: accessToken,
             refresh_token: refreshToken,
@@ -68,12 +63,15 @@ const login = async (req, res) => {
                 phone_number: user.phone_number,
                 profile_picture: user.profile_picture,
             },
-        });
+        }));
     } catch (error) {
-        // Handle server errors
-        res.status(500).json({
-            error: "An error occurred during login: " + error.message,
-        });
+         if (error.name === "ZodError") {
+            const errors = error.errors.map((err) => err.message);
+            return res.status(400).json(fail(400,"validation error",{ errors }));
+        }
+        // Handle any errors
+        res.status(500).json(fail(500,"An error occurred during login: " + error.message,
+        null));
     }
 };
 
@@ -85,24 +83,20 @@ const register = async (req, res) => {
 
         // Check if both email and phone number are missing
         if (!email && !phone_number) {
-            return res.status(400).json({
-                error: "Either email or phone number is required for registration.",
-            });
+            return res.status(400).json(fail(400,"Either email or phone number is required for registration.",
+            null));
         }
 
         // Check if the password is provided
         if (!password) {
-            return res.status(400).json({
-                error: "Password is required.",
-            });
+            return res.status(400).json(fail(400,"Password is required.",null));
         }
 
         // Check if the email or phone number is already in use
+        // here we can fetch the user from redis for optimization but for now we will fetch it from the database
         const existingUser = await User.findOne({ email });
         if (existingUser) {
-            return res.status(400).json({
-                error: "A user with the provided email or phone number already exists.",
-            });
+            return res.status(400).json((400,"A user with the provided email or phone number already exists.",null));
         }
 
         // Hash the password
@@ -124,7 +118,7 @@ const register = async (req, res) => {
         const refreshToken = generateRefreshToken(newUser);
 
         // Respond with success
-        res.status(201).json({
+        res.status(201).json(ok({
             message: "User registered successfully!",
             access_token: accessToken,
             refresh_token: refreshToken,
@@ -134,16 +128,15 @@ const register = async (req, res) => {
                 phone_number: newUser.phone_number,
                 profile_picture: newUser.profile_picture,
             },
-        });
+        }));
     } catch (error) {
         if (error.name === "ZodError") {
             const errors = error.errors.map((err) => err.message);
-            return res.status(400).json({ errors });
+            return res.status(400).json(fail(400,"validation error",{ errors }));
         }
         // Handle any errors
-        res.status(500).json({
-            error: "An error occurred during registration: " + error.message,
-        });
+        res.status(500).json(fail(500,"An error occurred during registration: " + error.message,
+        null));
     }
 };
 
@@ -155,19 +148,16 @@ const signIn = async (req, res) => {
         if (!token) {
             return res
                 .status(400)
-                .json({ error: "Access token is required in the body" });
+                .json(fail(400,"Access token is required in the body" ,null));
         }
 
         if (!refreshToken) {
-            return res.status(400).json({
-                error: "Refresh token is required in the Authorization header",
-            });
+            return res.status(400).json(fail(400,"Refresh token is required in the Authorization header",null));
         }
 
         let decodedData = decodeToken(token, ACCESSTOKENSECRET);
 
         if (decodedData === "Token expired") {
-            // Token expired, try to refresh using the refresh token
             let refreshDecodedData;
             try {
                 refreshDecodedData = decodeToken(
@@ -175,7 +165,7 @@ const signIn = async (req, res) => {
                     REFRESHTOKENSECRET,
                 );
             } catch (err) {
-                return res.status(400).json({ error: "Invalid refresh token" });
+                return res.status(400).json(fail(400,"session expired",null ));
             }
 
             const userId = refreshDecodedData._id;
@@ -183,12 +173,12 @@ const signIn = async (req, res) => {
             const user = await User.findById(userId);
 
             if (!user) {
-                return res.status(404).json({ error: "User not found" });
+                return res.status(404).json(fail(404,"User not found" ,null));
             }
 
             const newAccessToken = generateAccessToken(user);
 
-            res.status(200).json({
+            res.status(200).json(ok({
                 access_token: newAccessToken,
                 user: {
                     name: user.name,
@@ -196,20 +186,21 @@ const signIn = async (req, res) => {
                     phone_number: user.phone_number,
                     profile_picture: user.profile_picture,
                 },
-            });
+            }
+            ));
         } else if (decodedData === "Invalid token") {
-            return res.status(400).json({ error: "Invalid access token" });
+            return res.status(400).json(fail(400,"Invalid access token" ,null));
         }
 
         // If the access token is valid, return the decoded data to the user
-        return res.status(200).json({
-            message: "Token is valid",
+        return res.status(200).json(ok({
+            message: "Session intact",
             user: decodedData, // Include decoded data (which contains user info)
-        });
+        }));
     } catch (err) {
         // Catch any errors and send a generic error response
         console.error("Unexpected error:", err);
-        return res.status(500).json({ error: "Something went wrong" });
+        return res.status(500).json(fail(400,"Something went wrong" ,null));
     }
 };
 

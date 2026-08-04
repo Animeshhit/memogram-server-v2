@@ -21,6 +21,5 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/v1", router);
 app.use("/api/v1", authMiddleware, postRouter);
 
-console.log();
 
 module.exports = app;

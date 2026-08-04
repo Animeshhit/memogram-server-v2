@@ -107,5 +107,5 @@ UserSchema.pre("validate", function (next) {
 });
 
 // Export the model
-const User = mongoose.model("User", UserSchema);
+const User = mongoose.models.User || mongoose.model("User", UserSchema);
 module.exports = User;

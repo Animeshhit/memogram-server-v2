@@ -1,6 +1,7 @@
 require("dotenv").config();
 const jwt = require("jsonwebtoken");
 const secretKey = process.env.ACCESS_TOKEN_SECRET;
+const {fail} = require("../error.js");
 
 const authenticateUser = (req, res, next) => {
     const token = req.header("Authorization");
@@ -8,7 +9,7 @@ const authenticateUser = (req, res, next) => {
     if (!token) {
         return res
             .status(401)
-            .json({ message: "Access denied. No token provided." });
+            .json(fail(401,"Access denied. No token provided." ,null));
     }
 
     try {
@@ -16,7 +17,7 @@ const authenticateUser = (req, res, next) => {
         req.user = decoded; // Attach user info to request
         next();
     } catch (err) {
-        res.status(400).json({ message: "Invalid token." });
+        res.status(400).json(fail(400,"Invalid token." ,null));
     }
 };
 
