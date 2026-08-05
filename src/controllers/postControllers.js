@@ -9,21 +9,26 @@ const {ok,fail} = require("../error.js");
 const createANewPost = async (req, res) => {
     try {
         const validationResult = postSchema.safeParse(req.body);
+        console.log(`Validation result for user ${req.user._id}:`, validationResult);
         if (!validationResult.success) {
             return res.status(400).json(fail(400,"validation failed",validationResult.error.errors.map((err) => err.message)));
         }
 
         const { title, post_image } = validationResult.data;
+        console.log(`Creating a new post for user ${req.user._id} with title: ${title} and image: ${post_image}`);
         const newPost = await new Post({
             title,
             post_image,
             userId: req.user._id,
         }).save();
 
+        console.log(`New post created for user ${req.user._id}:`, newPost);
+
         await newPost.populate("userId", "name email"); // Populate user details
+        console.log(`Populated user details for post: ${newPost._id}`);
         res.status(201).json(ok(newPost));
     } catch (err) {
-         
+        console.error(err);
         // Handle any errors
         res.status(500).json(fail(500,"An error occurred during a new Posts: " ,error));
     }
@@ -74,11 +79,14 @@ const deleteAPost = async (req, res) => {
 // Get all posts (excluding deleted posts)
 // we can use redis here
 const getAllPosts = async (req, res) => {
-    try {
-        const posts = await Post.find({ isDeleted: false })
+    try { 
+        console.log(`Fetching all posts for user: ${req.user._id}`);
+        const posts = await Post.find({ isDeleted: false }).sort({ createdAt: -1 })
             .populate("userId", "name email")
             .populate("likes.userId", "name email")
             .populate("comments.userId", "name email");
+
+        console.log(`Found posts for user: ${req.user._id}`, posts);
 
         res.status(200).json(ok(posts));
     } catch (err) {
